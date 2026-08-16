@@ -21,9 +21,15 @@ B 站官方空间页只能一个一个手动取消关注，这个脚本给你：
 
 点击安装链接（需已装 Tampermonkey / Violentmonkey）：
 
-- 点击下面的链接即可安装：
+- ### ① 从油猴导入（推荐）
 
-[![安装到油猴](https://img.shields.io/badge/🦝-安装到油猴-00979D?style=for-the-badge)](https://install.tampermonkey.org/?url=https%3A%2F%2Fraw.githubusercontent.com%2Fkyo-zzz%2Fbili-season-manager%2Fmain%2Fbili-season-manager.user.js)
+油猴里新建脚本 → 从下面的 Raw 链接复制全部内容 → 保存：
+
+**Raw 链接：** `https://raw.githubusercontent.com/kyo-zzz/bili-season-manager/main/bili-season-manager.user.js`
+
+> 注：官方 `install.tampermonkey.org` 域名已过期，无法用一键安装链接，请用 Raw 直链方式。
+
+![安装步骤](https://img.shields.io/badge/🦝-从Raw安装-00979D?style=for-the-badge)
 
 ### ② 手动安装
 

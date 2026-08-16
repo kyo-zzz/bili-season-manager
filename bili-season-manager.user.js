@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         B站订阅合集管理器
 // @namespace    https://github.com/kyo-zzz/bili-season-manager
-// @version      2.0.0
-// @description  用美观UI批量管理B站"我追的合集/收藏夹"：批量取消关注、取消全部、搜索、本地标签分类
+// @version      2.1.0
+// @description  批量管理B站"我追的合集/收藏夹"：自动加载全部、批量取消订阅、搜索、本地标签
 // @author       kyo-zzz
 // @match        https://space.bilibili.com/*/favlist*
 // @grant        GM_addStyle
@@ -20,16 +20,6 @@
   const esc = s => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   const sleep = ms => new Promise(r => setTimeout(r, ms));
 
-  function getJct() {
-    return document.cookie.split(';').map(c => c.trim())
-      .find(c => c.startsWith('bili_jct='))?.split('=')[1];
-  }
-  function getMid() {
-    const m = /space\.bilibili\.com\/(\d+)/.exec(location.href);
-    if (m) return Number(m[1]);
-    return Number(document.cookie.split(';').map(c => c.trim())
-      .find(c => c.startsWith('DedeUserID='))?.split('=')[1] || 0);
-  }
   function getTags() {
     try { return JSON.parse(localStorage.getItem('bsm_tags') || '[]'); } catch { return []; }
   }
@@ -44,12 +34,12 @@
   GM_addStyle(`
     #bsm-trigger {
       position: fixed; right: 18px; bottom: 24px;
-      width: 48px; height: 48px; border-radius: 50%;
+      width: 52px; height: 52px; border-radius: 50%;
       background: linear-gradient(135deg, #00a1d6, #fb7299);
       color: #fff; border: none;
       display: flex; align-items: center; justify-content: center;
       cursor: pointer; box-shadow: 0 6px 18px rgba(0,161,214,.35);
-      z-index: 99999; transition: transform .18s; font-size: 20px;
+      z-index: 99999; transition: transform .18s; font-size: 22px;
     }
     #bsm-trigger:hover { transform: scale(1.08); }
     #bsm-overlay {
@@ -60,7 +50,7 @@
     #bsm-panel {
       position: fixed; left: 50%; top: 50%;
       transform: translate(-50%, -50%);
-      width: 820px; max-height: calc(100vh - 60px);
+      width: 860px; max-height: calc(100vh - 60px);
       background: #fff; border-radius: 14px;
       box-shadow: 0 20px 60px rgba(0,0,0,.25);
       z-index: 99999; display: none;
@@ -80,12 +70,12 @@
       background: linear-gradient(90deg, #00a1d6, #fb7299);
       color: #fff; flex-shrink: 0;
     }
-    #bsm-header .title { font-size: 17px; font-weight: 600; }
+    #bsm-header .title { font-size: 18px; font-weight: 700; }
     #bsm-header .uid { font-size: 12px; opacity: .85; margin-left: 8px; }
     #bsm-close {
       background: rgba(255,255,255,.18); border: 0;
-      color: #fff; font-size: 20px;
-      width: 30px; height: 30px; border-radius: 8px; cursor: pointer;
+      color: #fff; font-size: 22px;
+      width: 32px; height: 32px; border-radius: 8px; cursor: pointer;
     }
     #bsm-close:hover { background: rgba(255,255,255,.3); }
     #bsm-toolbar {
@@ -106,25 +96,30 @@
     .bsm-select-all { display: flex; align-items: center; gap: 4px; font-size: 12px; color: #555; cursor: pointer; }
     .bsm-count { font-size: 12px; color: #fb7299; font-weight: 600; }
     #bsm-actions {
-      display: flex; gap: 8px; flex-wrap: wrap;
-      padding: 10px 14px; border-bottom: 1px solid #f0f0f0;
+      display: flex; gap: 10px; flex-wrap: wrap;
+      padding: 12px 14px; border-bottom: 1px solid #f0f0f0;
       background: #fafafa; flex-shrink: 0;
     }
     .bsm-btn {
       display: inline-flex; align-items: center; gap: 4px;
-      padding: 8px 14px; border-radius: 8px;
-      font-size: 13px; cursor: pointer;
+      padding: 10px 18px; border-radius: 8px;
+      font-size: 14px; cursor: pointer;
       border: 1px solid #e5e7ea; background: #fff; color: #1f1f1f;
-      transition: background .15s;
+      transition: background .15s; font-weight: 500;
     }
     .bsm-btn:hover { background: #f5f6f8; }
     .bsm-btn:disabled { opacity: .5; cursor: not-allowed; }
     .bsm-btn-danger { color: #fff; background: #fb7299; border-color: #fb7299; }
-    #bsm-btn-cancel-all { background: #d9363e; border-color: #d9363e; }
+    #bsm-btn-cancel-all {
+      background: #d9363e; border-color: #d9363e;
+      font-size: 15px; padding: 12px 24px; font-weight: 700;
+      box-shadow: 0 4px 12px rgba(217,54,62,.3);
+    }
+    #bsm-btn-cancel-all:hover { background: #b32830; transform: translateY(-1px); }
     #bsm-progress { display: none; padding: 8px 14px; border-bottom: 1px solid #f0f0f0; }
-    #bsm-progress-bar { height: 5px; border-radius: 3px; background: #e5e7ea; overflow: hidden; margin-bottom: 4px; }
+    #bsm-progress-bar { height: 6px; border-radius: 3px; background: #e5e7ea; overflow: hidden; margin-bottom: 4px; }
     #bsm-progress-fill { height: 100%; border-radius: 3px; background: linear-gradient(90deg, #00a1d6, #fb7299); transition: width .2s; width: 0%; }
-    #bsm-progress-text { font-size: 11px; color: #666; display: flex; justify-content: space-between; }
+    #bsm-progress-text { font-size: 12px; color: #666; display: flex; justify-content: space-between; }
     #bsm-list {
       flex: 1 1 auto; overflow-y: auto;
       padding: 8px 12px;
@@ -155,13 +150,6 @@
       overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
     }
     .bsm-meta { font-size: 11px; color: #999; margin-top: 2px; }
-    .bsm-chip {
-      display: inline-flex; align-items: center; gap: 2px;
-      padding: 1px 6px; font-size: 10px;
-      border-radius: 8px; background: #e8f6fc; color: #00a1d6;
-      margin-right: 4px; margin-top: 3px;
-    }
-    .bsm-chip-close { cursor: pointer; font-size: 12px; }
     .bsm-empty {
       grid-column: 1 / -1;
       text-align: center; padding: 40px 16px;
@@ -192,59 +180,143 @@
     }
   `);
 
-  // ============ DOM 解析订阅列表（核心：从 favlist 页面提取） ============
-  function parseSubscriptions() {
-    const result = [];
+  // ============ 加载全部订阅（自动滚动 + 点击加载更多） ============
+  async function loadAllSubscriptions() {
     const headers = document.querySelectorAll('.vui_collapse_item_header');
+    let targetHeader = null;
     for (const h of headers) {
       if (h.textContent.includes('我追的合集') || h.textContent.includes('我追的')) {
-        const itemEl = h.closest('.vui_collapse_item');
-        if (!itemEl) return result;
-        const sidebar = itemEl.querySelectorAll('.fav-sidebar-item');
-        for (const s of sidebar) {
-          const title = (s.getAttribute('title') || '').trim();
-          if (!title) continue;
-          const link = s.querySelector('a[href]') || s.closest('a');
-          let fid = null;
-          if (link) {
-            const m = (link.getAttribute('href') || '').match(/fid=(\d+)/);
-            if (m) fid = Number(m[1]);
-          }
-          result.push({ id: fid, title });
-        }
-        return result;
+        targetHeader = h;
+        break;
       }
+    }
+    if (!targetHeader) return [];
+    const itemEl = targetHeader.closest('.vui_collapse_item');
+    if (!itemEl) return [];
+    const scrollContainer = itemEl.querySelector('.vui_collapse_item_content');
+    if (scrollContainer) {
+      // 优先点击"加载更多"按钮
+      const loadMore = scrollContainer.querySelector('.fav-collapse-more');
+      if (loadMore) {
+        let lastCount = 0;
+        let attempts = 0;
+        while (attempts < 15) {
+          loadMore.click();
+          await sleep(600);
+          const curCount = itemEl.querySelectorAll('.fav-sidebar-item').length;
+          if (curCount > lastCount) { lastCount = curCount; attempts = 0; }
+          else { attempts++; }
+          const stillMore = scrollContainer.querySelector('.fav-collapse-more');
+          if (!stillMore) break;
+        }
+      } else {
+        // 兜底：滚动加载
+        let lastH = scrollContainer.scrollHeight;
+        let att = 0;
+        while (att < 30) {
+          scrollContainer.scrollTop = scrollContainer.scrollHeight;
+          await sleep(300);
+          const newH = scrollContainer.scrollHeight;
+          if (newH > lastH) { lastH = newH; att = 0; } else { att++; }
+        }
+      }
+    }
+    // 解析所有 sidebar items
+    const result = [];
+    const sidebar = itemEl.querySelectorAll('.fav-sidebar-item');
+    for (const s of sidebar) {
+      const title = (s.getAttribute('title') || '').trim();
+      if (!title) continue;
+      result.push({ id: title, title, raw: s });
     }
     return result;
   }
 
-  // ============ API 取消 ============
-  async function cancelFav(fid) {
-    const jct = getJct();
-    const body = 'csrf=' + encodeURIComponent(jct || '') + '&bili_jct=' + encodeURIComponent(jct || '');
-    const resp = await fetch('https://api.bilibili.com/x/v3/fav/folder/cancel?fid=' + fid, {
-      method: 'POST',
-      credentials: 'include',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' },
-      body: body,
-    });
-    return await resp.json();
+  // ============ 模拟取消订阅（DOM 操作，参考 AHCorn） ============
+  function simulateMouseEvents(el) {
+    const rect = el.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    for (const type of ['mouseover', 'mouseenter', 'mousemove']) {
+      el.dispatchEvent(new MouseEvent(type, {
+        bubbles: true, cancelable: true, view: window,
+        clientX: cx, clientY: cy,
+      }));
+    }
   }
 
-  async function doCancel(fid) {
-    const maxRetry = 4;
-    for (let i = 0; i < maxRetry; i++) {
-      if (stopFlag) return false;
-      try {
-        const r = await cancelFav(fid);
-        if (r && r.code === 0) return true;
-        if (r && r.code === 404) return true;
-        await sleep(300 * Math.pow(2, i) + Math.random() * 200);
-      } catch {
-        await sleep(500 + Math.random() * 300);
-      }
-    }
-    return false;
+  async function unsubscribeByDom(title) {
+    return new Promise((resolve) => {
+      const originalItem = document.querySelector('div[title="' + CSS.escape(title) + '"]');
+      if (!originalItem) { resolve(false); return; }
+      const titleArea = originalItem.querySelector('.vui_ellipsis.multi-mode')
+        || originalItem.querySelector('.vui_sidebar-item-title')
+        || originalItem;
+      let done = false;
+      let unsubscribeClicked = false;
+      let confirmClicked = false;
+      let timeoutId;
+
+      const finish = (ok) => {
+        if (done) return;
+        done = true;
+        clearTimeout(timeoutId);
+        obs.disconnect();
+        dialogObs.disconnect();
+        resolve(ok);
+      };
+
+      // 监听确认对话框
+      const dialogObs = new MutationObserver(() => {
+        if (unsubscribeClicked && !confirmClicked) {
+          const dialogs = document.querySelectorAll('.vui_dialog--content');
+          for (const d of dialogs) {
+            const body = d.querySelector('.vui_dialog--body');
+            if (body && (body.textContent.includes('取消订阅') || body.textContent.includes('确认'))) {
+              const confirmBtn = d.querySelector('.vui_button--blue') || d.querySelector('button');
+              if (confirmBtn) {
+                confirmClicked = true;
+                setTimeout(() => {
+                  confirmBtn.click();
+                  setTimeout(() => finish(true), 400);
+                }, 150);
+              }
+            }
+          }
+        }
+      });
+      dialogObs.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['style', 'class'] });
+
+      // 监听更多菜单出现
+      const obs = new MutationObserver(async () => {
+        if (unsubscribeClicked) return;
+        // 先找更多图标（hover 后出现）
+        const moreIcon = originalItem.querySelector('.sic-BDC-more_vertical_fill')
+          || originalItem.querySelector('[class*="more"]');
+        if (moreIcon) {
+          simulateMouseEvents(moreIcon);
+          await sleep(300);
+        }
+        // 找菜单里的"取消订阅"
+        const menuPanel = document.querySelector('.menu-popover__panel');
+        if (menuPanel) {
+          const btns = menuPanel.querySelectorAll('.menu-popover__panel-item, .menu-popover__panel-item-content, [class*="popover-item"]');
+          for (const b of btns) {
+            if (b.textContent.trim().includes('取消订阅') || b.textContent.trim().includes('取消关注')) {
+              unsubscribeClicked = true;
+              b.click();
+              break;
+            }
+          }
+        }
+      });
+      obs.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['style', 'display', 'class'] });
+
+      // 触发 hover
+      simulateMouseEvents(titleArea);
+
+      timeoutId = setTimeout(() => finish(false), 8000);
+    });
   }
 
   // ============ Toast ============
@@ -273,28 +345,17 @@
     $('#bsm-panel')?.classList.remove('on');
     $('#bsm-overlay')?.classList.remove('on');
   }
-  function togglePanel() {
-    const p = $('#bsm-panel');
-    if (!p) return;
-    p.classList.contains('on') ? closePanel() : openPanel();
-  }
 
   // ============ 数据加载 ============
   async function load() {
-    $('#bsm-list').innerHTML = '<div class="bsm-empty">加载中…</div>';
-    await sleep(1500);
-    items = parseSubscriptions();
-    if (items.length === 0) {
-      await sleep(2000);
-      items = parseSubscriptions();
-    }
+    $('#bsm-list').innerHTML = '<div class="bsm-empty">正在加载全部订阅…（自动滚动）</div>';
+    await sleep(500);
+    items = await loadAllSubscriptions();
     renderList();
   }
 
   // ============ 渲染列表 ============
   function renderList() {
-    const uid = $('#bsm-uid');
-    if (uid) uid.textContent = 'UID: ' + getMid();
     const filtered = items.filter(it => !query || it.title.toLowerCase().includes(query));
     if (filtered.length === 0) {
       $('#bsm-list').innerHTML = '<div class="bsm-empty">' + (items.length === 0 ? '未找到订阅合集。请确认已登录 B站且在收藏页。' : '无匹配结果') + '</div>';
@@ -304,7 +365,6 @@
         '<span class="bsm-cb"></span>' +
         '<div class="bsm-body">' +
         '<div class="bsm-title-text">' + esc(it.title) + '</div>' +
-        '<div class="bsm-meta">fid: ' + (it.id || '—') + '</div>' +
         '</div></div>'
       ).join('');
       $$('#bsm-list .bsm-item').forEach(row => {
@@ -317,7 +377,6 @@
     updateCount();
   }
 
-  // ============ 选中管理 ============
   function updateCount() {
     const el = $('#bsm-count');
     if (el) el.textContent = '已选 ' + $$('#bsm-list .bsm-item.sel').length;
@@ -347,42 +406,49 @@
     if (bar) bar.style.display = 'none';
   }
 
-  // ============ 批量取消 ============
+  // ============ 批量取消（串行 DOM 操作） ============
   async function runBatch(titles) {
-    const concurrency = Math.max(1, Math.min(10, Number(localStorage.getItem('bsm_concurrency') || 5)));
     stopFlag = false;
-    const queue = titles.map(t => ({ title: t, item: items.find(x => x.title === t) }));
-    const total = queue.length;
+    const total = titles.length;
     let done = 0, ok = 0, fail = 0;
     setProgress(total, 0, 0, 0);
-    const worker = async () => {
-      while (queue.length > 0 && !stopFlag) {
-        const { title, item } = queue.shift();
-        const fid = item?.id;
-        if (!fid) { fail++; done++; setProgress(total, done, ok, fail); continue; }
-        if (await doCancel(fid)) ok++; else fail++;
-        done++;
-        setProgress(total, done, ok, fail);
-      }
-    };
-    await Promise.all(Array.from({ length: concurrency }, () => worker()));
+    const cancelBtn = $('#bsm-btn-cancel');
+    const cancelAllBtn = $('#bsm-btn-cancel-all');
+    if (cancelBtn) cancelBtn.disabled = true;
+    if (cancelAllBtn) cancelAllBtn.disabled = true;
+
+    for (const title of titles) {
+      if (stopFlag) break;
+      const r = await unsubscribeByDom(title);
+      done++;
+      if (r) ok++; else fail++;
+      setProgress(total, done, ok, fail);
+      await sleep(500); // 间隔避免被风控
+    }
     hideProgress();
+    if (cancelBtn) cancelBtn.disabled = false;
+    if (cancelAllBtn) cancelAllBtn.disabled = false;
     const status = stopFlag ? '已中止' : '完成';
     toast(status + '：成功 ' + ok + '，失败 ' + fail, ok > 0 ? 'ok' : 'warn');
   }
+
   async function cancelSelected() {
     const titles = selectedItems();
     if (titles.length === 0) { toast('请先勾选要取消的条目', 'warn'); return; }
     if (!confirm('确定取消 ' + titles.length + ' 个订阅？')) return;
     await runBatch(titles);
-    renderList();
+    load();
   }
+
   async function cancelAll() {
     const total = items.length;
     if (total === 0) { toast('没有订阅合集', 'info'); return; }
-    if (!confirm('取消所有 ' + total + ' 个订阅，不可撤销。确定？')) return;
+    if (!confirm('⚠ 取消所有 ' + total + ' 个订阅，不可撤销。确定？')) return;
+    // 先全选再取消
+    $$('#bsm-list .bsm-item').forEach(r => r.classList.add('sel'));
+    updateCount();
     await runBatch(items.map(it => it.title));
-    renderList();
+    load();
   }
 
   // ============ 标签 ============
@@ -421,7 +487,7 @@
     panel.id = 'bsm-panel';
     panel.innerHTML = `
       <div id="bsm-header">
-        <div><span class="title">订阅合集管理器</span> <span class="uid" id="bsm-uid"></span></div>
+        <div><span class="title">📋 订阅合集管理器</span> <span class="uid" id="bsm-uid"></span></div>
         <button id="bsm-close">×</button>
       </div>
       <div id="bsm-toolbar">
@@ -434,10 +500,10 @@
         </div>
       </div>
       <div id="bsm-actions">
+        <button class="bsm-btn bsm-btn-danger" id="bsm-btn-cancel-all">🚮 取消全部订阅</button>
         <button class="bsm-btn bsm-btn-danger" id="bsm-btn-cancel">取消选中</button>
-        <button class="bsm-btn bsm-btn-danger" id="bsm-btn-cancel-all">取消全部</button>
-        <button class="bsm-btn" id="bsm-btn-tag">打标签</button>
-        <button class="bsm-btn" id="bsm-btn-refresh">刷新</button>
+        <button class="bsm-btn" id="bsm-btn-tag">🏷 打标签</button>
+        <button class="bsm-btn" id="bsm-btn-refresh">🔄 刷新</button>
       </div>
       <div id="bsm-progress">
         <div id="bsm-progress-bar"><div id="bsm-progress-fill"></div></div>
@@ -448,7 +514,6 @@
     `;
     document.body.appendChild(panel);
 
-    // 事件绑定
     $('#bsm-close').addEventListener('click', closePanel);
     $('#bsm-search').addEventListener('input', e => {
       query = e.target.value.trim().toLowerCase();
@@ -458,14 +523,9 @@
     $('#bsm-btn-cancel').addEventListener('click', cancelSelected);
     $('#bsm-btn-cancel-all').addEventListener('click', cancelAll);
     $('#bsm-btn-tag').addEventListener('click', addTag);
-    $('#bsm-btn-refresh').addEventListener('click', () => { load(); renderList(); });
+    $('#bsm-btn-refresh').addEventListener('click', () => { load(); });
 
-    // 键盘快捷键
     document.addEventListener('keydown', e => {
-      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key === 'S') {
-        e.preventDefault();
-        togglePanel();
-      }
       if (e.key === 'Escape') closePanel();
     });
   }

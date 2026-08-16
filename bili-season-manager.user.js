@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         B站订阅合集管理器
 // @namespace    https://github.com/kyo-zzz/bili-season-manager
-// @version      1.0.0
-// @description  用美观 UI 批量管理 B 站"我追的合集/收藏夹"与"我创建的收藏夹"：批量取消关注/删除、搜索、本地标签分类。
+// @version      1.1.0
+// @description  用美观 UI 批量管理 B 站"我追的合集/收藏夹"与"我创建的收藏夹"：批量取消关注/删除、自动翻页取消全部、搜索、本地标签分类。
 // @author       kyo-zzz
 // @match        *://*.bilibili.com/*
 // @match        *://www.bilibili.com/*

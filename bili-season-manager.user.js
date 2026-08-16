@@ -232,90 +232,142 @@
     return result;
   }
 
-  // ============ 模拟取消订阅（DOM 操作，参考 AHCorn） ============
-  function simulateMouseEvents(el) {
-    const rect = el.getBoundingClientRect();
-    const cx = rect.left + rect.width / 2;
-    const cy = rect.top + rect.height / 2;
-    for (const type of ['mouseover', 'mouseenter', 'mousemove']) {
-      el.dispatchEvent(new MouseEvent(type, {
-        bubbles: true, cancelable: true, view: window,
-        clientX: cx, clientY: cy,
-      }));
+  // ============ 模拟取消订阅（完全照搬 AHCorn 的实现） ============
+  async function simulateMouseEvents(element, events) {
+    events = events || ['mouseover', 'mouseenter', 'mousemove'];
+    const rect = element.getBoundingClientRect();
+    const centerX = rect.left + rect.width / 2;
+    const centerY = rect.top + rect.height / 2;
+    for (let eventType of events) {
+      try {
+        element.dispatchEvent(new Event(eventType, {
+          bubbles: true,
+          cancelable: true
+        }));
+        if (eventType === 'mouseover') {
+          element.dispatchEvent(new Event('mouseenter', {
+            bubbles: false,
+            cancelable: true
+          }));
+        }
+      } catch (error) {
+        console.error('创建' + eventType + '事件失败:', error);
+      }
+      await new Promise(resolve => setTimeout(resolve, 100));
     }
   }
 
-  async function unsubscribeByDom(title) {
-    return new Promise((resolve) => {
+  function unsubscribeByDom(title) {
+    return new Promise(async (resolve) => {
       const originalItem = document.querySelector('div[title="' + CSS.escape(title) + '"]');
       if (!originalItem) { resolve(false); return; }
       const titleArea = originalItem.querySelector('.vui_ellipsis.multi-mode')
         || originalItem.querySelector('.vui_sidebar-item-title')
         || originalItem;
-      let done = false;
+      if (!titleArea) { resolve(false); return; }
+
       let unsubscribeClicked = false;
       let confirmClicked = false;
       let timeoutId;
+      let iconVisible = false;
+      let dialogObserver = null;
+      let observer = null;
+      let retryCount = 0;
+      const MAX_RETRIES = 3;
+      const TIMEOUT_DURATION = 6000;
 
-      const finish = (ok) => {
-        if (done) return;
-        done = true;
-        clearTimeout(timeoutId);
-        obs.disconnect();
-        dialogObs.disconnect();
-        resolve(ok);
-      };
-
-      // 监听确认对话框
-      const dialogObs = new MutationObserver(() => {
+      dialogObserver = new MutationObserver(() => {
         if (unsubscribeClicked && !confirmClicked) {
           const dialogs = document.querySelectorAll('.vui_dialog--content');
-          for (const d of dialogs) {
-            const body = d.querySelector('.vui_dialog--body');
-            if (body && (body.textContent.includes('取消订阅') || body.textContent.includes('确认'))) {
-              const confirmBtn = d.querySelector('.vui_button--blue') || d.querySelector('button');
+          for (const dialog of dialogs) {
+            const body = dialog.querySelector('.vui_dialog--body');
+            const dialogTitle = dialog.querySelector('.vui_dialog--title');
+            if (body && body.textContent.includes('取消订阅')) {
+              const confirmBtn = dialog.querySelector('.vui_button--blue.vui_dialog--btn-confirm')
+                || dialog.querySelector('.vui_button--blue')
+                || dialog.querySelector('button');
               if (confirmBtn) {
                 confirmClicked = true;
+                clearTimeout(timeoutId);
                 setTimeout(() => {
-                  confirmBtn.click();
-                  setTimeout(() => finish(true), 400);
-                }, 150);
+                  try {
+                    confirmBtn.click();
+                    setTimeout(() => {
+                      dialogObserver.disconnect();
+                      observer.disconnect();
+                      resolve(true);
+                    }, 400);
+                  } catch (e) {
+                    resolve(false);
+                  }
+                }, 200);
+                return;
               }
             }
           }
         }
       });
-      dialogObs.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['style', 'class'] });
+      dialogObserver.observe(document.body, {
+        childList: true, subtree: true, attributes: true,
+        attributeFilter: ['style', 'class']
+      });
 
-      // 监听更多菜单出现
-      const obs = new MutationObserver(async () => {
-        if (unsubscribeClicked) return;
-        // 先找更多图标（hover 后出现）
-        const moreIcon = originalItem.querySelector('.sic-BDC-more_vertical_fill')
-          || originalItem.querySelector('[class*="more"]');
-        if (moreIcon) {
-          simulateMouseEvents(moreIcon);
-          await sleep(300);
+      observer = new MutationObserver(async () => {
+        if (!iconVisible) {
+          const moreIcon = originalItem.querySelector('.sic-BDC-more_vertical_fill');
+          if (moreIcon && window.getComputedStyle(moreIcon).display !== 'none') {
+            iconVisible = true;
+            await simulateMouseEvents(moreIcon, ['mouseenter', 'mouseover']);
+          }
         }
-        // 找菜单里的"取消订阅"
-        const menuPanel = document.querySelector('.menu-popover__panel');
-        if (menuPanel) {
-          const btns = menuPanel.querySelectorAll('.menu-popover__panel-item, .menu-popover__panel-item-content, [class*="popover-item"]');
-          for (const b of btns) {
-            if (b.textContent.trim().includes('取消订阅') || b.textContent.trim().includes('取消关注')) {
-              unsubscribeClicked = true;
-              b.click();
-              break;
+        if (iconVisible && !unsubscribeClicked) {
+          const menuPanel = document.querySelector('.menu-popover__panel');
+          if (menuPanel) {
+            const items = menuPanel.querySelectorAll('.menu-popover__panel-item');
+            for (const btn of items) {
+              if (btn.textContent.trim() === '取消订阅' || btn.textContent.trim().includes('取消订阅')) {
+                unsubscribeClicked = true;
+                observer.disconnect();
+                btn.click();
+                break;
+              }
             }
           }
         }
       });
-      obs.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['style', 'display', 'class'] });
+      observer.observe(document.body, {
+        childList: true, subtree: true, attributes: true,
+        attributeFilter: ['style', 'display']
+      });
 
-      // 触发 hover
-      simulateMouseEvents(titleArea);
+      const trySimulateEvents = async () => {
+        try {
+          await simulateMouseEvents(titleArea);
+        } catch (error) {
+          if (retryCount < MAX_RETRIES) {
+            retryCount++;
+            await new Promise(resolve => setTimeout(resolve, 500));
+            await trySimulateEvents();
+          } else {
+            resolve(false);
+          }
+        }
+      };
 
-      timeoutId = setTimeout(() => finish(false), 8000);
+      timeoutId = setTimeout(() => {
+        if (!confirmClicked) {
+          observer.disconnect();
+          dialogObserver.disconnect();
+          if (retryCount < MAX_RETRIES) {
+            retryCount++;
+            trySimulateEvents();
+          } else {
+            resolve(false);
+          }
+        }
+      }, TIMEOUT_DURATION);
+
+      await trySimulateEvents();
     });
   }
 

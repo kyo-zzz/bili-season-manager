@@ -452,10 +452,48 @@
   from { opacity: 1; }
   to   { opacity: 0; transform: translateY(-8px); }
 }
+.bsm-btn-critical {
+  background: #d9363e !important;
+  border-color: #d9363e !important;
+}
+.bsm-btn-critical:hover {
+  background: #b32830 !important;
+}
+
+.bsm-progress-wrap {
+  padding: 10px 16px;
+  border-top: 1px solid #f0f0f0;
+  border-bottom: 1px solid #f0f0f0;
+  background: #fafafa;
+}
+.bsm-progress-bar {
+  height: 8px;
+  border-radius: 4px;
+  background: #e5e7ea;
+  overflow: hidden;
+  margin-bottom: 6px;
+}
+.bsm-progress-fill {
+  height: 100%;
+  border-radius: 4px;
+  background: linear-gradient(90deg, #00a1d6, #fb7299);
+  transition: width .25s ease-out;
+  width: 0%;
+}
+.bsm-progress-text {
+  font-size: 12px;
+  color: #666;
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.bsm-progress-text .ok { color: #00ad5f; }
+.bsm-progress-text .fail { color: #fb7299; }
+.bsm-progress-text .speed { color: #00a1d6; }
+
 `;
 
   // ============ 配置 ============
-  const STYLE_ID = "bili-season-manager-css";
   const PANEL_ID = "bili-season-manager-panel";
   const TRIGGER_ID = "bili-season-manager-trigger";
   const LS_KEYS = {
@@ -702,16 +740,29 @@
       <div class="bsm-actions" id="bsm-actions">
         <button class="bsm-btn bsm-btn-danger" id="bsm-batch-cancel">
           <svg viewBox="0 0 24 24" width="14" height="14"><path fill="currentColor" d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg>
-          批量取消关注/删除
+          取消选中
+        </button>
+        <button class="bsm-btn bsm-btn-danger bsm-btn-critical" id="bsm-batch-cancel-all">
+          <svg viewBox="0 0 24 24" width="14" height="14"><path fill="currentColor" d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12 19 6.41zM12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2z"/></svg>
+          取消全部（自动翻页）
+        </button>
+        <button class="bsm-btn" id="bsm-cancel-pause" style="display:none">
+          <svg viewBox="0 0 24 24" width="14" height="14"><path fill="currentColor" d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg>
+          停止
         </button>
         <button class="bsm-btn" id="bsm-batch-tag">
-          <svg viewBox="0 0 24 24" width="14" height="14"><path fill="currentColor" d="M21.41 11.58l-9-9C12.05 2.22 11.55 2 11 2H4c-1.1 0-2 .9-2 2v7c0 .55.22 1.05.59 1.41l9 9c.36.36.86.59 1.41.59.55 0 1.05-.22 1.41-.59l7-7c.37-.36.59-.86.59-1.41 0-.55-.23-1.06-.59-1.42zM5.5 7C4.67 7 4 6.33 4 5.5S4.67 4 5.5 4 7 4.67 7 5.5 6.33 7 5.5 7z"/></svg>
+          <svg viewBox="0 0 24 24" width="14" height="14"><path fill="currentColor" d="M21.41 11.58l-9-9C12.05 2.22 11.55 2 11 2H4c-1.1 0-2 .9-2 2v7c0 .55.22 1.05.59 1.41l9 9c.36.36.69.59 1.41.59.55 0 1.05-.22 1.41-.59l7-7c.37-.36.59-.86.59-1.41 0-.55-.23-1.06-.59-1.42zM5.5 7C4.67 7 4 6.33 4 5.5S4.67 4 5.5 4 7 4.67 7 5.5 6.33 7 5.5 7z"/></svg>
           打标签
         </button>
         <button class="bsm-btn" id="bsm-refresh">
           <svg viewBox="0 0 24 24" width="14" height="14"><path fill="currentColor" d="M17.65 6.35A7.958 7.958 0 0 0 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0 1 12 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></svg>
           刷新
         </button>
+      </div>
+
+      <div class="bsm-progress-wrap" id="bsm-progress-wrap" style="display:none">
+        <div class="bsm-progress-bar"><div class="bsm-progress-fill" id="bsm-progress-fill"></div></div>
+        <div class="bsm-progress-text" id="bsm-progress-text"></div>
       </div>
 
       <div class="bsm-stats" id="bsm-stats"></div>
@@ -764,6 +815,15 @@
     $( "#bsm-select-all", panel ).addEventListener("change", applySelectAll);
 
     $( "#bsm-batch-cancel", panel ).addEventListener("click", batchCancel);
+    $( "#bsm-batch-cancel-all", panel ).addEventListener("click", cancelAll);
+    $( "#bsm-cancel-pause", panel ).addEventListener("click", () => {
+      batchState.stopFlag = true;
+      toast("已停止，点击「取消全部」可继续未完成的", "warn");
+      const btn = $( "#bsm-batch-cancel-all" );
+      if (btn) btn.disabled = false;
+      const pauseBtn = $( "#bsm-cancel-pause" );
+      if (pauseBtn) pauseBtn.style.display = "none";
+    });
     $( "#bsm-batch-tag", panel ).addEventListener("click", batchTag);
     $( "#bsm-tag-add", panel ).addEventListener("click", addTagDialog);
     $( "#bsm-tag-all", panel ).addEventListener("click", () => {
@@ -1081,7 +1141,70 @@
       .map((r) => ({ type: r.dataset.type, id: Number(r.dataset.id), title: r.querySelector(".bsm-item-title").textContent }));
   }
 
-  // ============ 操作：批量取消 ============
+  // ============ 进度条 ============
+  function showProgress(total, progress, ok, fail) {
+    const wrap = $( "#bsm-progress-wrap" );
+    const fill = $( "#bsm-progress-fill" );
+    const text = $( "#bsm-progress-text" );
+    if (!wrap) return;
+    wrap.style.display = "block";
+    const pct = total > 0 ? Math.round((progress / total) * 100) : 0;
+    fill.style.width = pct + "%";
+    text.innerHTML = `
+      <span>已处理 ${progress} / ${total}</span>
+      <span class="ok">✓ ${ok}</span>
+      <span class="fail">✗ ${fail}</span>
+      <span class="speed">${pct}%</span>
+    `;
+  }
+  function hideProgress() {
+    const wrap = $( "#bsm-progress-wrap" );
+    if (wrap) wrap.style.display = "none";
+  }
+  function showPauseBtn(show) {
+    const b = $( "#bsm-cancel-pause" );
+    if (b) b.style.display = show ? "inline-flex" : "none";
+  }
+
+  // 并发状态：用于暂停/继续
+  const batchState = { stopFlag: false, done: false };
+
+  // 拉取某一页数据
+  async function fetchPage(mid, page) {
+    const data = await API.getSubscribedSeasons(mid, page, PAGE_SIZE);
+    if (data && data.code === 0 && data.data && data.data.list) {
+      return { list: data.data.list.map(padSeason), page: data.data.page, count: data.data.list.length };
+    }
+    return { list: [], page: null, count: 0 };
+  }
+
+  // 拉取所有页的 season id
+  async function fetchAllSeasonIds(mid, onProgress, onCancel) {
+    let total = null;
+    const all = [];
+    let page = 1;
+    while (true) {
+      if (onCancel()) break;
+      const { list, pageInfo, count } = await fetchPage(mid, page);
+      if (pageInfo) {
+        if (total === null) total = pageInfo.count;
+      }
+      if (list.length === 0) break;
+      all.push(...list);
+      onProgress(page, all.length, total);
+      if (count < PAGE_SIZE) break;
+      page++;
+      await new Promise((r) => setTimeout(r, 200));
+    }
+    return all;
+  }
+
+  // ============ 操作：批量取消（并发 + 重试） ============
+  const LS_CONCURRENCY = "bsm_concurrency";
+  function getConcurrency() {
+    try { return Math.max(1, Math.min(10, Number(localStorage.getItem(LS_CONCURRENCY) || 5))); } catch { return 5; }
+  }
+
   async function batchCancel() {
     const items = getChecked();
     if (items.length === 0) {
@@ -1091,40 +1214,189 @@
     if (
       !confirm(`确定要批量取消 ${items.length} 个条目吗？此操作不可撤销。`)
     ) return;
+
+    const useConcurrency = getConcurrency();
     const btn = $( "#bsm-batch-cancel" );
     btn.disabled = true;
-    let ok = 0,
-      fail = 0;
-    const failed = [];
-    for (const it of items) {
-      const result = await doCancel(it.type, it.id);
-      if (result) ok++;
-      else {
-        fail++;
-        failed.push(it.title);
-      }
-      await new Promise((r) => setTimeout(r, 250));
+    const statusEl = $( "#bsm-stats" );
+    const start = Date.now();
+    let processed = 0;
+
+    const queue = [...items];
+    const okItems = [];
+    const failItems = [];
+
+    function progress() {
+      statusEl.textContent =
+        `批量取消中… 已处理 ${processed}/${items.length} · 成功 ${okItems.length} · 失败 ${failItems.length} · 并发 ${useConcurrency}`;
     }
+
+    async function worker() {
+      while (queue.length > 0) {
+        const it = queue.shift();
+        const result = await doCancelWithRetry(it.type, it.id, useConcurrency);
+        processed++;
+        if (result) okItems.push(it);
+        else failItems.push(it);
+        progress();
+      }
+    }
+
+    await Promise.all(Array.from({ length: useConcurrency }, () => worker()));
+
+    const elapsed = ((Date.now() - start) / 1000).toFixed(1);
     btn.disabled = false;
-    toast(`完成：成功 ${ok}，失败 ${fail}${failed.length ? "： " + failed.slice(0, 3).join("、") : ""}`, ok > 0 ? "ok" : "err");
+    toast(
+      `完成：成功 ${okItems.length}，失败 ${failItems.length}，耗时 ${elapsed}s`,
+      okItems.length > 0 ? "ok" : "err"
+    );
     currentPage = 1;
     loadData();
+  }
+
+  // ============ 取消全部（自动翻页） ============
+  const LS_CANCEL_ALL_DONE = new Set();
+
+  function setAllCancelDone(id, type) {
+    const key = `${type}:${id}`;
+    LS_CANCEL_ALL_DONE.add(key);
+  }
+  function isAllCancelDone(id, type) {
+    return LS_CANCEL_ALL_DONE.has(`${type}:${id}`);
+  }
+  function clearAllCancelDone() {
+    LS_CANCEL_ALL_DONE.clear();
+  }
+
+  async function cancelAll() {
+    if (
+      !confirm("⚠ 此操作将自动拉取你所有订阅合集（含分页），然后逐个取消关注。\n\n此操作不可撤销！确定继续？")
+    ) return;
+
+    batchState.stopFlag = false;
+    batchState.done = false;
+
+    const useConcurrency = getConcurrency();
+    const mid = getMid();
+    if (!mid) { toast("请先登录", "err"); return; }
+
+    const statusEl = $( "#bsm-stats" );
+    showPauseBtn(true);
+    showProgress(0, 0, 0, 0);
+
+    const cancelAllBtn = $( "#bsm-batch-cancel-all" );
+    cancelAllBtn.disabled = true;
+
+    const failedSet = new Set();
+    const start = Date.now();
+
+    // 阶段 1：拉取全部
+    statusEl.textContent = "正在拉取所有订阅合集…";
+    let page = 1;
+    let totalAll = 0;
+    const allItems = [];
+    while (batchState.stopFlag === false) {
+      const { list, page: pageInfo, count } = await fetchPage(mid, page);
+      if (pageInfo) {
+        totalAll = (pageInfo.count || pageInfo.total || 0) || totalAll;
+      }
+      const newBefore = allItems.length;
+      allItems.push(...list.filter((it) => !isAllCancelDone(it.id, it.type)));
+      if (allItems.length === newBefore) break;
+      page++;
+      showProgress(Math.max(totalAll, allItems.length), allItems.length, 0, 0);
+      statusEl.textContent = `已拉取 ${allItems.length} 条，继续翻页…`;
+      await new Promise((r) => setTimeout(r, 200));
+      if (count < PAGE_SIZE) break;
+    }
+
+    if (allItems.length === 0) {
+      toast("没有可取消的订阅合集", "info");
+      cancelAllBtn.disabled = false;
+      showPauseBtn(false);
+      return;
+    }
+
+    const totalToProcess = allItems.length;
+    showProgress(totalToProcess, 0, 0, 0);
+    statusEl.textContent = `开始取消 ${totalToProcess} 条合集…`;
+
+    // 阶段 2：并发取消（每个 worker 独立计数，最后合并，避免并发竞态）
+    const queue = [...allItems];
+    const results = await Promise.all(Array.from({ length: useConcurrency }, () =>
+      (async () => {
+        let ok = 0, fail = 0, processed = 0;
+        while (queue.length > 0 && batchState.stopFlag === false) {
+          const it = queue.shift();
+          if (!it) continue;
+          if (await doCancelWithRetry(it.type, it.id, useConcurrency)) {
+            ok++;
+            setAllCancelDone(it.id, it.type);
+          } else {
+            fail++;
+            failedSet.add(it.id);
+          }
+          processed++;
+          showProgress(totalToProcess, processed, ok, fail);
+        }
+        return { ok, fail, processed };
+      })()
+    ));
+    let totalProcessed = 0, totalOk = 0, totalFail = 0;
+    for (const r of results) {
+      totalProcessed += r.processed;
+      totalOk += r.ok;
+      totalFail += r.fail;
+    }
+
+    const elapsed = ((Date.now() - start) / 1000).toFixed(1);
+    batchState.done = true;
+    cancelAllBtn.disabled = false;
+    showPauseBtn(false);
+
+    toast(
+      `全部取消完成：共处理 ${totalProcessed}，成功 ${totalOk}，失败 ${totalFail}，耗时 ${elapsed}s`,
+      totalOk > 0 ? "ok" : "warn"
+    );
+
+    currentPage = 1;
+    loadData();
+  }
+
+  async function doCancelWithRetry(type, id, concurrency) {
+    const maxRetries = 6;
+    const baseDelay = Math.max(150, 400 - concurrency * 30);
+    for (let attempt = 0; attempt < maxRetries; attempt++) {
+      try {
+        const r = await doCancel(type, id);
+        if (r.ok) return true;
+        // 永久失败（如 404 已取消），不再重试
+        if (r.permanent) return false;
+      } catch (_e) {
+        // 网络错误，重试
+      }
+      if (attempt === maxRetries - 1) return false;
+      const delay = baseDelay * Math.pow(2, attempt) + Math.random() * 200;
+      await new Promise((r) => setTimeout(r, delay));
+    }
+    return false;
   }
 
   async function doCancel(type, id) {
     try {
       if (type === "season") {
         const r = await API.cancelSeason(id);
-        return r && r.code === 0;
+        if (r && r.code === 404) return { ok: false, permanent: true, msg: r.message };
+        return { ok: !!(r && r.code === 0) };
       }
       if (type === "folder") {
         const r = await API.deleteFolder(id);
-        return r && r.code === 0;
+        if (r && r.code === 404) return { ok: false, permanent: true, msg: r.message };
+        return { ok: !!(r && r.code === 0) };
       }
-      return false;
+      return { ok: false };
     } catch (e) {
-      toast(`取消异常：${e.message}`, "err");
-      return false;
+      throw e; // 网络错误向上抛，由重试逻辑捕获
     }
   }
 

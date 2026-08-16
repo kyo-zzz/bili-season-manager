@@ -24,13 +24,19 @@
 
 > 需已安装 [Tampermonkey](https://www.tampermonkey.net/) 或 [Violentmonkey](https://violentmonkey.github.io/)
 
-**从 Raw 链接安装：**
+### 一键安装（推荐）
 
-油猴 → 新建脚本 → 粘贴以下内容源的全部内容 → 保存
+点击下面的链接，浏览器会自动检测 `.user.js` 并弹出油猴安装弹窗：
 
-[Raw 脚本源码](https://raw.githubusercontent.com/kyo-zzz/bili-season-manager/main/bili-season-manager.user.js)
+[![安装到油猴](https://img.shields.io/badge/🦝-一键安装-00979D?style=for-the-badge)](https://raw.githubusercontent.com/kyo-zzz/bili-season-manager/main/bili-season-manager.user.js)
 
-> ⚠️ 官方一键安装域名 `install.tampermonkey.org` 已过期，需手动从 Raw 链接安装。
+安装链接：`https://raw.githubusercontent.com/kyo-zzz/bili-season-manager/main/bili-season-manager.user.js`
+
+### 手动安装
+
+如果一键安装不生效（比如 raw.githubusercontent.com 被墙）：
+
+油猴 → 新建脚本 → 粘贴 [Raw 脚本源码](https://raw.githubusercontent.com/kyo-zzz/bili-season-manager/main/bili-season-manager.user.js) 的全部内容 → 保存
 
 ---
 
